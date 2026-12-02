@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kestrel - warranty claim check</title>
+<style>
+  body { font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: #191919; margin: 0; background: #f6f6f4; }
+  main { max-width: 1040px; margin: 0 auto; padding: 24px 20px 48px; display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  header { max-width: 1040px; margin: 0 auto; padding: 20px 20px 0; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  header p { margin: 0; color: #666; }
+  section { background: #fff; border: 1px solid #e2e2de; border-radius: 8px; padding: 18px; }
+  h2 { font-size: 15px; margin: 0 0 12px; }
+  label { display: block; font-size: 12.5px; color: #555; margin: 8px 0 2px; }
+  input, select { width: 100%; box-sizing: border-box; padding: 6px 8px; font: inherit; border: 1px solid #ccc; border-radius: 5px; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .tools { display: flex; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+  button { font: inherit; padding: 7px 12px; border-radius: 5px; border: 1px solid #bbb; background: #fff; cursor: pointer; }
+  button.primary { background: #257de0; border-color: #257de0; color: #fff; margin-top: 14px; width: 100%; }
+  .muted { color: #666; font-size: 13px; }
+  .score { font-size: 40px; font-weight: 600; margin: 4px 0; }
+  .bar { height: 8px; background: #eee; border-radius: 4px; overflow: hidden; }
+  .bar > div { height: 100%; background: #257de0; }
+  .action { margin: 14px 0; padding: 10px 12px; border-radius: 6px; border: 1px solid; font-weight: 600; }
+  .action.high { background: #fdf0ea; border-color: #f47230; }
+  .action.watch { background: #fff7e0; border-color: #f2a600; }
+  .action.ok { background: #eef6ee; border-color: #6aa86e; }
+  ul { padding-left: 18px; margin: 6px 0; }
+  li { margin: 4px 0; }
+  .err { color: #b3261e; white-space: pre-wrap; }
+  @media (max-width: 800px) { main { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Warranty claim check</h1>
+  <p>Enter a claim before it is paid. The tool gives a fraud score, what to do, and why.</p>
+</header>
+<main>
+  <section>
+    <h2>Claim</h2>
+    <div class="tools">
+      <button id="random" type="button">Load a recent claim</button>
+      <input id="lookup" placeholder="or claim id, e.g. WC713211" style="flex:1; min-width:140px">
+      <button id="load" type="button">Load</button>
+    </div>
+    <form id="f">
+      <div class="row">
+        <div><label>Claim id</label><input name="claim_id" required></div>
+        <div><label>Submitted (IST)</label><input name="submitted_at" placeholder="2026-07-14 10:30" required></div>
+      </div>
+      <div class="row">
+        <div><label>Partner id</label><input name="partner_id" required></div>
+        <div><label>SKU</label><input name="sku" placeholder="KH-AF-02" required></div>
+      </div>
+      <div class="row">
+        <div><label>Product serial</label><input name="product_serial" required></div>
+        <div><label>Claim amount (Rs)</label><input name="claim_amount_inr" type="number" step="1" required></div>
+      </div>
+      <div class="row">
+        <div><label>Days since purchase</label><input name="days_since_purchase" type="number" required></div>
+        <div><label>Customer's earlier claims</label><input name="customer_prior_claims" type="number" value="0" required></div>
+      </div>
+      <div class="row">
+        <div><label>Photo attached</label><select name="photo_attached"><option>Y</option><option>N</option></select></div>
+        <div><label>Partner inspected</label><select name="partner_inspected"><option>Y</option><option>N</option></select></div>
+      </div>
+      <label>Fault description</label><input name="claim_description" required>
+      <label>Inspector note (blank if not inspected)</label><input name="inspector_note">
+      <button class="primary" type="submit">Check claim</button>
+    </form>
+  </section>
+  <section id="out">
+    <h2>Result</h2>
+    <p class="muted">Load or type a claim and press "Check claim".</p>
+  </section>
+</main>
+<script>
+const f = document.getElementById('f'), out = document.getElementById('out');
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function fill(d) { for (const [k, v] of Object.entries(d)) { if (f.elements[k]) f.elements[k].value = v == null ? '' : v; } }
+async function load(id) {
+  const r = await fetch('/example' + (id ? '?claim_id=' + encodeURIComponent(id) : ''));
+  const d = await r.json();
+  if (!r.ok) { show({error: d.error}); return; }
+  fill(d);
+}
+document.getElementById('random').onclick = () => load();
+const lookup = document.getElementById('lookup');
+function loadTyped() {
+  const id = lookup.value.trim() || f.elements.claim_id.value.trim();
+  if (!id) { show({error: 'Type a claim id first, or use "Load a recent claim".'}); return; }
+  load(id);
+}
+document.getElementById('load').onclick = loadTyped;
+lookup.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); loadTyped(); } });
+function show(d) {
+  out.replaceChildren(el('h2', null, 'Result'));
+  if (d.error) { out.append(el('p', 'err', d.error)); return; }
+  out.append(el('div', 'muted', 'Claim ' + d.claim_id + ' - fraud score'));
+  out.append(el('div', 'score', (d.score * 100).toFixed(0) + '%'));
+  const bar = el('div', 'bar'), fillb = el('div'); fillb.style.width = Math.min(100, d.score * 100) + '%'; bar.append(fillb); out.append(bar);
+  out.append(el('div', 'muted', 'Risk: ' + d.risk_band + '  |  desk threshold ' + (d.model.desk_threshold_score * 100).toFixed(0) + '%  |  expected saving if reviewed: Rs ' + d.expected_net_saving_if_reviewed_inr.toLocaleString('en-IN')));
+  const cls = d.recommendation.startsWith('HOLD') ? 'high' : (d.recommendation.startsWith('DO NOT') ? 'watch' : 'ok');
+  out.append(el('div', 'action ' + cls, d.recommendation));
+  if (d.reasons.length) {
+    out.append(el('h2', null, 'What pushes the score up'));
+    const ul = el('ul'); d.reasons.forEach(x => ul.append(el('li', null, x.reason))); out.append(ul);
+  } else { out.append(el('p', 'muted', 'Nothing about this claim stands out from a typical genuine claim.')); }
+  if (d.counter_reasons.length) {
+    out.append(el('h2', null, 'What keeps it lower'));
+    const ul = el('ul'); d.counter_reasons.forEach(x => ul.append(el('li', null, x.reason))); out.append(ul);
+  }
+  if (d.warnings.length) { const ul = el('ul', 'err'); d.warnings.forEach(w => ul.append(el('li', null, w))); out.append(ul); }
+  out.append(el('p', 'muted', d.how_to_read + ' Model trained on outcomes up to ' + d.model.trained_on_outcomes_up_to + '.'));
+}
+f.onsubmit = async (e) => {
+  e.preventDefault();
+  const body = Object.fromEntries(new FormData(f).entries());
+  out.replaceChildren(el('h2', null, 'Result'), el('p', 'muted', 'Checking...'));
+  try {
+    const r = await fetch('/score', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+    show(await r.json());
+  } catch (err) { show({error: 'Could not reach the scoring service: ' + err}); }
+};
+</script>
+</body>
+</html>

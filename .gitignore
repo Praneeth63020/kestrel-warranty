@@ -1,0 +1,13 @@
+# Client data and anything derived row-by-row from it stay out of git (policy §10)
+data/
+model/
+reports/walkforward_post_policy_scores.csv
+__pycache__/
+*.pyc
+.venv/
+# Client brief, emails and policy: engagement material, keep out of git
+context/
+# Personal working notes, not part of the submission
+SUBMISSION_FORM.md
+RECORDING_SCRIPT.md
+scripts/screenshot.py
